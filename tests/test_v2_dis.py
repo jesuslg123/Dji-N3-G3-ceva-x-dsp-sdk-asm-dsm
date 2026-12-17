@@ -83,6 +83,18 @@ def test_v2_examples():
                 "SQ.call{t} 0x1000",
             ],
         ),
+        (
+            "04_vring_slot_producer.s",
+            [
+                "S.mov #0x1B,modg",
+                "SC.lbf #0x1,vux",
+                "S.mov #0x5652494E,a0",
+                "S.mov #0x753000,a0",
+                "SQ.call{t} 0x1000",
+                "SC.out{dw,cpm} g1,(r1)",
+                "SC.in{dw,cpm} (r1),g1",
+            ],
+        ),
     ]:
         path = os.path.join(ROOT, "examples", "v2_pigeon", fname)
         src = open(path, "r", encoding="utf-8").read()
