@@ -1,7 +1,7 @@
-// V2 Pigeon (XC4500 #1) 1 ms Watch /4 slot producer -> video_ring_t (0x0B6DA000).
+// V2 Pigeon (XC4500 #1) 1 ms Watch /4 slot producer -> video_ring_t (0x0B6E0000).
 //
 // Implements the full lock-free single-producer ABI of video_ring.h:
-//   0x0B6DA000 (+0x0000, 40 B): video_ring_hdr_t
+//   0x0B6E0000 (+0x0000, 40 B): video_ring_hdr_t
 //     +0x00 magic      = 0x5652494E ("VRIN")
 //     +0x04 version    = 1
 //     +0x08 fs_hz      = 7680000 (0x00753000)
@@ -12,12 +12,12 @@
 //     +0x1C state      = 1 (running) -> 2 (stopped)
 //     +0x20 ddc_shift  = 0
 //     +0x24 invert     = 0
-//   0x0B6DB000 (+0x1000, 4 MiB): int8_t data[4194304]
+//   0x0B6E1000 (+0x1000, 4 MiB): int8_t data[4194304]
 //
 // DTCM map (all inside XC4500 #1's 512 KiB DTCM):
 //   0x70000 (1024 B): IQ input chunk (256 complex int16 pairs, Data DMA IN from 0xFAD76780)
-//   0x70E00 (  64 B): producer shadow of video_ring_hdr_t (Data DMA OUT to 0x0B6DA000)
-//   0x70E40 (  64 B): host-polled shadow of video_ring_hdr_t (Data DMA IN from 0x0B6DA000)
+//   0x70E00 (  64 B): producer shadow of video_ring_hdr_t (Data DMA OUT to 0x0B6E0000)
+//   0x70E40 (  64 B): host-polled shadow of video_ring_hdr_t (Data DMA IN from 0x0B6E0000)
 //   0x70E80 (  32 B): scalar loop state (iq_off, write_pos, heartbeat, chunk_rem)
 //   0x71000 ( 864 B): FM workspace (96 B entry + 512 B inter + 256 B scratch)
 //   0x71400 ( 128 B): FM output (64 B FIR history + 64 B packed int8 FM at 0x71440)
@@ -114,7 +114,7 @@ LS0.st{dw} a0,(r5)+             // 0x70E80: iq_off
 LS0.st{dw} a0,(r5)+             // 0x70E84: write_pos
 LS0.st{dw} a0,(r5)+             // 0x70E88: heartbeat
 
-// 4. Initialize video_ring_hdr_t shadow at 0x70E00 and publish to 0x0B6DA000.
+// 4. Initialize video_ring_hdr_t shadow at 0x70E00 and publish to 0x0B6E0000.
 SC.mov #0x70E00,r5
 S.mov #0x5652494E,a0            // magic = "VRIN"
 LS0.st{dw} a0,(r5)+
@@ -134,9 +134,9 @@ S.mov #0x0,a0                   // ddc_shift_hz = 0
 LS0.st{dw} a0,(r5)+
 LS0.st{dw} a0,(r5)+             // invert = 0
 
-// Publish initial header (40 B = 0x28) via Data DMA OUT -> 0x0B6DA000.
+// Publish initial header (40 B = 0x28) via Data DMA OUT -> 0x0B6E0000.
 SC.mov #0x1C,r1
-SC.mov #0x0B6DA000,g1
+SC.mov #0x0B6E0000,g1
 SC.out{dw,cpm} g1,(r1)
 SC.mov #0x20,r1
 SC.mov #0x70E00,g1
@@ -240,13 +240,13 @@ LS0.st{dw} a0,(r5)+
 nop
 nop
 
-// 5d. Compute DDR destination = 0x0B6DB000 + (write_pos & 0x3FFFFF), DMA OUT 64 B.
+// 5d. Compute DDR destination = 0x0B6E1000 + (write_pos & 0x3FFFFF), DMA OUT 64 B.
 SC.mov #0x70E84,r5
 LS0.ld{dw} (r5),a1              // a1 = write_pos
 S.mov #0x003FFFFF,a2
 S.mov a1,a3
 S.and a2,a3                     // a3 = write_pos & VRING_DATA_MASK
-S.mov #0x0B6DB000,a2
+S.mov #0x0B6E1000,a2
 M0.add a3,a2,a0                 // a0 = DDR dst addr
 SC.mov a0,g1
 
@@ -278,7 +278,7 @@ S.cmp{eq} a1,#0x0,pr0
 SQ.br{nt} chunk_loop,?pr0
 
 // =========================================================================
-// 6. Commit slot: update write_pos & heartbeat in 0x0B6DA000, poll stop_req
+// 6. Commit slot: update write_pos & heartbeat in 0x0B6E0000, poll stop_req
 // =========================================================================
 SC.mov #0x70E84,r4
 LS0.ld{dw} (r4)+,a1             // write_pos
@@ -290,9 +290,9 @@ SC.mov #0x70E10,r5
 LS0.st{dw} a1,(r5)+             // hdr.write_pos
 LS0.st{dw} a2,(r5)              // hdr.heartbeat
 
-// Publish updated header (40 B) -> 0x0B6DA000.
+// Publish updated header (40 B) -> 0x0B6E0000.
 SC.mov #0x1C,r1
-SC.mov #0x0B6DA000,g1
+SC.mov #0x0B6E0000,g1
 SC.out{dw,cpm} g1,(r1)
 SC.mov #0x20,r1
 SC.mov #0x70E00,g1
@@ -305,9 +305,9 @@ SC.in{dw,cpm} (r1),g1
 SC.tsts{bit} g1,#0x1D,prs0
 SQ.br{nt} hdr_pub_wait,?prs0
 
-// Poll stop_req from DDR 0x0B6DA000 -> DTCM 0x70E40 (40 B).
+// Poll stop_req from DDR 0x0B6E0000 -> DTCM 0x70E40 (40 B).
 SC.mov #0x1C,r1
-SC.mov #0x0B6DA000,g1
+SC.mov #0x0B6E0000,g1
 SC.out{dw,cpm} g1,(r1)
 SC.mov #0x20,r1
 SC.mov #0x70E40,g1
@@ -331,7 +331,7 @@ S.mov #0x2,a0
 LS0.st{dw} a0,(r5)
 
 SC.mov #0x1C,r1
-SC.mov #0x0B6DA000,g1
+SC.mov #0x0B6E0000,g1
 SC.out{dw,cpm} g1,(r1)
 SC.mov #0x20,r1
 SC.mov #0x70E00,g1

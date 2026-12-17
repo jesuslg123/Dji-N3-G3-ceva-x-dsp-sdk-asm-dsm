@@ -57,10 +57,10 @@ LS0.st{dw} a1,(r5)+
 LS0.st{dw} a2,(r5)+
 LS0.st{dw} a3,(r5)+
 
-// 4. Data DMA OUT: DTCM 0x71000 -> DDR 0x0B6DA040 (64 B = 64 int8 FM samples).
+// 4. Data DMA OUT: DTCM 0x71000 -> DDR 0x0B6E1000 (64 B = 64 int8 FM samples).
 // Control 0x5C000000 = internal -> external; 0x40 = 64 bytes.
 SC.mov #0x1C,r1
-SC.mov #0x0B6DA040,g1
+SC.mov #0x0B6E1000,g1
 SC.out{dw,cpm} g1,(r1)
 
 SC.mov #0x20,r1

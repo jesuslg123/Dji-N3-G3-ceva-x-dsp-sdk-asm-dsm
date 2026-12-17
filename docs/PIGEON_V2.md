@@ -68,7 +68,16 @@ Disassembling V2's XC4500 #1 image (`cp_X451a.bin`, decrypted offline) with `cev
 | XC4500 #1 DDR code | `0x11E00000..0x11E048C0` | Executed over the external bus (init/reset/Data DMA helpers) [C, binary] |
 | XC4500 #1 boot/overlay stub | `0x12C00000..0x12C003A0` | Reads 32-byte section headers at `0x12C04000`, copies to PTCM via Program DMA, jumps to `0x2D0` [C, binary / I] |
 | Radio IQ ring (SRAM) | `0xFAD76780` | DSPs see SRAM and DDR at physical addresses [C, binary]; **do not read at or past `0xFAF00000` from Linux** [C, hardware] |
-| Candidate Non-Secure DDR window | `0x0B6DA000` (5 MiB) | Readable from Linux [C, hardware]; runtime ownership by RTOS/DSP still **[?]** |
+| Non-Secure DDR window (live header) | `0x0B6DA000..0x0B6DD000` (12 KiB) | **LIVE in runtime** (3 pages changing over 2 s, header with `0xDEADBEEF` at `+0x10`) [C, hardware] — **do not overwrite** |
+| Safe static DDR window | `0x0B6E0000..0x0BBDA000` (5,096 KiB) | 64 KiB-aligned, **0 pages changing over 2 s** [C, hardware]; readable from Linux and writable via `rta7` (`0x0BBD9000` verified) [C, hardware] |
+
+### Hardware scan summary (2026-12-17, read-only via `/dev/fmem`, 2 s interval) [C, hardware]
+
+- **DDR `0x0B6DA000..0x0BBDA000` (5 MiB, 1,280 × 4 KiB pages):** 3 live pages (`0x0B6DA000..0x0B6DD000`),
+  1,266 static pages, 11 zero pages. Using `0x0B6E0000` as the shared ring base avoids the live 12 KiB header
+  while leaving 5,096 KiB (~4.98 MiB) contiguous static DDR.
+- **XC4500 #1 DTCM `0xF9000000..0xF9080000` (512 KiB, 128 × 4 KiB pages):** 1 live word in the entire 512 KiB
+  (`0xF900CE2C`, 1 kHz ms tick); `0x70000..0x7FFFF` is 100 % static.
 
 ## 4. Safety & code-loading status on V2
 

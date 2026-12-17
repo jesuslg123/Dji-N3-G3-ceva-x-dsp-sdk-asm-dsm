@@ -68,9 +68,9 @@ SC.mov #0x71600,r6              // next post state (160 B)
 SC.mov #0x71700,r7              // Q14 FM output (128 B)
 SQ.call{t} 0x1000
 
-// 4. Data DMA OUT: packed int8 FM (DTCM 0x71440, 64 B) -> DDR 0x0B6DA040.
+// 4. Data DMA OUT: packed int8 FM (DTCM 0x71440, 64 B) -> DDR 0x0B6E1000.
 SC.mov #0x1C,r1
-SC.mov #0x0B6DA040,g1
+SC.mov #0x0B6E1000,g1
 SC.out{dw,cpm} g1,(r1)
 
 SC.mov #0x20,r1
