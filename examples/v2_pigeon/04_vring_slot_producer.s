@@ -53,7 +53,14 @@ SC.mov a0,sp
 SC.mov #0x71000,r5
 S.mov #0x1,a0
 S.mov #0x7,a2
+nop
+nop
 SQ.mov a2,lci0
+nop
+nop
+nop
+nop
+nop
 SQ.bkrep lci0,init_ones_end
 nop
 nop
@@ -64,7 +71,14 @@ nop
 
 S.mov #0x0,a0
 S.mov #0xF,a2
+nop
+nop
 SQ.mov a2,lci0
+nop
+nop
+nop
+nop
+nop
 SQ.bkrep lci0,init_hist_end
 nop
 nop
@@ -77,7 +91,14 @@ nop
 SC.mov #0x71500,r5
 S.mov #0x0,a0
 S.mov #0x27,a2
+nop
+nop
 SQ.mov a2,lci0
+nop
+nop
+nop
+nop
+nop
 SQ.bkrep lci0,init_state_end
 nop
 nop
@@ -186,7 +207,14 @@ SQ.call{t} 0x1000
 SC.mov #0x71400,r4
 SC.mov #0x71020,r5
 S.mov #0xF,a2                   // 16 words = 64 B
+nop
+nop
 SQ.mov a2,lci0
+nop
+nop
+nop
+nop
+nop
 SQ.bkrep lci0,carry_hist_end
 LS0.ld{dw} (r4)+,a0
 carry_hist_end:
@@ -197,7 +225,14 @@ nop
 SC.mov #0x71600,r4
 SC.mov #0x71500,r5
 S.mov #0x27,a2                  // 40 words = 160 B
+nop
+nop
 SQ.mov a2,lci0
+nop
+nop
+nop
+nop
+nop
 SQ.bkrep lci0,carry_state_end
 LS0.ld{dw} (r4)+,a0
 carry_state_end:
