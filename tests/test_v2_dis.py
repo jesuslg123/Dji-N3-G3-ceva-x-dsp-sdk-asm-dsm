@@ -68,6 +68,21 @@ def test_v2_examples():
                 "SC.in{dw,cpm} (r1),g1",
             ],
         ),
+        (
+            "03_fm_chunk_runner.s",
+            [
+                "SC.lbf #0x1,vux",
+                "SC.mov #0x70000,r0",
+                "SC.mov #0x72000,r1",
+                "SC.mov #0x71060,r2",
+                "SC.mov #0x71000,r3",
+                "SC.mov #0x71400,r4",
+                "SC.mov #0x71500,r5",
+                "SC.mov #0x71600,r6",
+                "SC.mov #0x71700,r7",
+                "SQ.call{t} 0x1000",
+            ],
+        ),
     ]:
         path = os.path.join(ROOT, "examples", "v2_pigeon", fname)
         src = open(path, "r", encoding="utf-8").read()
