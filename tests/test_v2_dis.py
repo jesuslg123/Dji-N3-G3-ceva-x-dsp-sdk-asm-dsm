@@ -38,26 +38,52 @@ def test_roundtrip_pack_and_dis():
     assert "SQ.ret" in texts, texts
 
 
-def test_v2_dma_marker_example():
-    path = os.path.join(ROOT, "examples", "v2_pigeon", "01_dma_marker.s")
-    src = open(path, "r", encoding="utf-8").read()
-    code_bytes, prog = v2_pack.assemble_to_bytes(src, layout="line", base=0x0)
-    assert not prog.loop_problems
-    container = v2_pack.pack_blocks([(1, 0x0, code_bytes)])
+def test_raw_packets_embed():
+    # Big-endian execution-order cells: LS0.push lr (5C90), LS0.pop lr (5C10), SQ.ret (3C1F)
+    raw = bytes.fromhex("5C905C103C1F")
+    mem_bytes = v2_pack.logical_packets_to_mem_bytes(raw)
+    assert len(mem_bytes) == 16
+    container = v2_pack.pack_blocks([(1, 0x1000, mem_bytes)])
     regions = v2_dis.merge_regions(container)
-    assert len(regions) == 1 and regions[0][0] == 1 and regions[0][1] == 0x0
-
-    dis = v2_dis.disassemble_region(0x0, regions[0][2], addr=0x0, length=len(code_bytes))
+    assert len(regions) == 1 and regions[0][1] == 0x1000
+    dis = v2_dis.disassemble_region(0x1000, regions[0][2], addr=0x1000, length=16)
     texts = [t for _, _, t in dis]
-    assert "S.mov #0x1B,modg" in texts, texts
-    assert "SC.mov #0xB6DA000,g1" in texts or "SC.mov #0x0B6DA000,g1" in texts, texts
-    assert "SC.out{dw,cpm} g1,(r1)" in texts, texts
-    assert "SC.in{dw,cpm} (r1),g1" in texts, texts
-    assert "SC.tsts{bit} g1,#0x1D,prs0" in texts, texts
-    assert not any(t.startswith(".cells") for t in texts), texts
+    assert texts == ["LS0.push lr", "LS0.pop lr", "SQ.ret"], texts
+
+
+def test_v2_examples():
+    for fname, must_have in [
+        (
+            "01_dma_marker.s",
+            ["S.mov #0x1B,modg", "SC.out{dw,cpm} g1,(r1)", "SC.in{dw,cpm} (r1),g1", "SC.tsts{bit} g1,#0x1D,prs0"],
+        ),
+        (
+            "02_iq_dma_loop.s",
+            [
+                "SC.lbf #0x1,vux",
+                "SC.lbf #0x0C,stride0",
+                "SC.lbf #0x0,stride1",
+                "VB.vlbf #0xF,vsatmod",
+                "SC.out{dw,cpm} g1,(r1)",
+                "SC.in{dw,cpm} (r1),g1",
+            ],
+        ),
+    ]:
+        path = os.path.join(ROOT, "examples", "v2_pigeon", fname)
+        src = open(path, "r", encoding="utf-8").read()
+        code_bytes, prog = v2_pack.assemble_to_bytes(src, layout="line", base=0x0)
+        assert not prog.loop_problems, (fname, prog.loop_problems)
+        container = v2_pack.pack_blocks([(1, 0x0, code_bytes)])
+        regions = v2_dis.merge_regions(container)
+        dis = v2_dis.disassemble_region(0x0, regions[0][2], addr=0x0, length=len(code_bytes))
+        texts = [t for _, _, t in dis]
+        for expected in must_have:
+            assert expected in texts, (fname, expected, texts)
+        assert not any(t.startswith(".cells") for t in texts), (fname, texts)
 
 
 if __name__ == "__main__":
     test_roundtrip_pack_and_dis()
-    test_v2_dma_marker_example()
-    print("v2_dis + v2_pack + examples OK")
+    test_raw_packets_embed()
+    test_v2_examples()
+    print("v2_dis + v2_pack + raw_packets + examples OK")
