@@ -73,14 +73,15 @@ This fork adapts the toolkit for the two **CEVA-XC4500** cores inside the DJI Go
 (the third DSP, X1643, uses a different encoding and is out of scope):
 
 * **`docs/PIGEON_V2.md`**: Pigeon P1 DSP memory map, verified Program/Data DMA `cpm` registers (`0x08..0x24`),
-  and V2 hardware safety notes.
+  vector prologue, boot/self-loader flow, and V2 hardware safety notes.
 * **`v2_dis.py`**: inspects and disassembles decrypted V2 DSP block-container images (`cp_X450*.bin`,
-  `cp_X451*.bin`, `dsp_X45*.bin`) directly without manual extraction:
+  `cp_X451*.bin`, `dsp_X45*.bin`) directly without manual extraction.
+* **`v2_pack.py`** and **`examples/v2_pigeon/`**: assemble `.s` programs into V2's 32-byte block-container format:
 
 ```sh
 python3 v2_dis.py path/to/cp_X451a.bin --list
 python3 v2_dis.py path/to/cp_X451a.bin --addr 0x0 --length 0x100
-python3 v2_dis.py path/to/cp_X451a.bin --stats
+python3 v2_pack.py examples/v2_pigeon/01_dma_marker.s -o /tmp/v2_marker.bin
 python3 tests/test_v2_dis.py
 ```
 

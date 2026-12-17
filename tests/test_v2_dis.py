@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Self-test for v2_dis.py using synthetic V2 block-container images."""
+"""Self-tests for v2_dis.py, v2_pack.py, and V2 Pigeon examples."""
 import os
 import struct
 import sys
@@ -9,32 +9,20 @@ sys.path.insert(0, ROOT)
 
 import cevax
 import v2_dis
+import v2_pack
 
 
-def make_block(mem_type, addr, payload):
-    hdr = struct.pack("<8I", mem_type, len(payload), addr, 0, 0, 0, 0, 0)
-    return hdr + payload
-
-
-def test_roundtrip():
+def test_roundtrip_pack_and_dis():
     src = "\n".join([
         "SC.mov #0x40,r5",
         "S.mov #0x7,a1",
         "LS0.st{dw} a1,(r5)+",
         "SQ.ret",
     ])
-    prog = cevax.assemble(src, layout="line", base=0x12C00000)
-    cells = cevax.image(prog)
-    code_bytes = struct.pack("<%dH" % len(cells), *cells)
-    half = (len(code_bytes) // 2) & ~0xF
-    assert half > 0
-
-    # Split program across two contiguous blocks plus a data block and zero terminator.
-    container = (
-        make_block(1, 0x12C00000, code_bytes[:half])
-        + make_block(1, 0x12C00000 + half, code_bytes[half:])
-        + make_block(2, 0x00000000, b"\x00" * 32)
-        + struct.pack("<8I", 0, 0, 0, 0, 0, 0, 0, 0)
+    code_bytes, _ = v2_pack.assemble_to_bytes(src, layout="line", base=0x12C00000)
+    container = v2_pack.pack_blocks(
+        [(1, 0x12C00000, code_bytes), (2, 0x00000000, b"\x00" * 32)],
+        chunk_size=32,
     )
 
     regions = v2_dis.merge_regions(container)
@@ -48,8 +36,28 @@ def test_roundtrip():
     assert "S.mov #0x7,a1" in texts, texts
     assert "LS0.st{dw} a1,(r5)+" in texts, texts
     assert "SQ.ret" in texts, texts
-    print("v2_dis roundtrip OK")
+
+
+def test_v2_dma_marker_example():
+    path = os.path.join(ROOT, "examples", "v2_pigeon", "01_dma_marker.s")
+    src = open(path, "r", encoding="utf-8").read()
+    code_bytes, prog = v2_pack.assemble_to_bytes(src, layout="line", base=0x0)
+    assert not prog.loop_problems
+    container = v2_pack.pack_blocks([(1, 0x0, code_bytes)])
+    regions = v2_dis.merge_regions(container)
+    assert len(regions) == 1 and regions[0][0] == 1 and regions[0][1] == 0x0
+
+    dis = v2_dis.disassemble_region(0x0, regions[0][2], addr=0x0, length=len(code_bytes))
+    texts = [t for _, _, t in dis]
+    assert "S.mov #0x1B,modg" in texts, texts
+    assert "SC.mov #0xB6DA000,g1" in texts or "SC.mov #0x0B6DA000,g1" in texts, texts
+    assert "SC.out{dw,cpm} g1,(r1)" in texts, texts
+    assert "SC.in{dw,cpm} (r1),g1" in texts, texts
+    assert "SC.tsts{bit} g1,#0x1D,prs0" in texts, texts
+    assert not any(t.startswith(".cells") for t in texts), texts
 
 
 if __name__ == "__main__":
-    test_roundtrip()
+    test_roundtrip_pack_and_dis()
+    test_v2_dma_marker_example()
+    print("v2_dis + v2_pack + examples OK")

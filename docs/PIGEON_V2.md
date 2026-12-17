@@ -76,13 +76,17 @@ Disassembling V2's XC4500 #1 image (`cp_X451a.bin`, decrypted offline) with `cev
   from Linux immediately reboots the goggles [C, hardware].
 - **PTCM writes via R7 `DATA_WRITE_REQ`:** A test write to `0xF92066B0` (patched and restored within ~2 s) caused
   a delayed reboot ~20 s later [C, hardware]. Do not repeat direct PTCM writes without a new validated plan.
-- **Loading/execution:** Still open **[?]**. Because V2's XC4500 #1 uses the same `cpm` Program DMA and executes
-  from DDR, clean code loading via the radio RTOS (`rta7`) reset/boot path or DDR-to-PTCM Program DMA is the
-  preferred direction to investigate [I].
+- **Loading/execution:** Still open **[?]**.
+  - `cp_RTOSa.bin` (`rta7`) does **not** contain the initial `0x12C04000` image loader (`0x12C00000`/`0x12C04000`
+    do not appear in `cp_RTOSa.bin`) **[C, binary]**.
+  - `DATA_WRITE_REQ` with `core != 0` in `cp_RTOSa.bin` (`0x100421CC` → `0x1001A888`) forwards the request as an
+    OSE IPC signal (`0x2002`, type `1`) rather than writing directly to DSP memory **[C, binary]**.
+  - Because V2's XC4500 #1 uses the same `cpm` Program DMA and executes from DDR, clean code loading via a
+    controlled DSP reset/reload or DDR-to-PTCM Program DMA remains the preferred direction to investigate [I].
 - **Interrupt controller / cycle counters / exact vector latencies on V2:** Not yet measured on V2 silicon **[?]**.
   Treat N3/G3 timings in `docs/PITFALLS.md` and `docs/VECTOR.md` as starting assumptions until verified on V2.
 
-## 5. V2 container image format (`v2_dis.py`)
+## 5. V2 container image tools (`v2_dis.py`, `v2_pack.py`)
 
 Decrypted V2 DSP images (`cp_X450*.bin`, `cp_X451*.bin`, `dsp_X45*.bin`) are sequences of blocks, each with a
 32-byte little-endian header followed by `byte_size` payload bytes, terminated by a zero header:
@@ -96,11 +100,13 @@ struct v2_dsp_block_hdr {
 };
 ```
 
-Use `v2_dis.py` to list regions or disassemble any program region directly from a decrypted V2 image:
+Inspect/disassemble an existing decrypted V2 image with `v2_dis.py`, or assemble and pack your own `.s`
+program into a V2 block container with `v2_pack.py`:
 
 ```sh
 python3 v2_dis.py path/to/cp_X451a.bin --list
 python3 v2_dis.py path/to/cp_X451a.bin --addr 0x12c00000 --length 0x120
-python3 v2_dis.py path/to/cp_X451a.bin --addr 0x0 --length 0x100
 python3 v2_dis.py path/to/cp_X451a.bin --stats
+python3 v2_pack.py examples/v2_pigeon/01_dma_marker.s -o /tmp/v2_marker.bin
+python3 v2_dis.py /tmp/v2_marker.bin --list --addr 0x0 --length 0x200
 ```
