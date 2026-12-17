@@ -36,8 +36,27 @@ Disassembling V2's XC4500 #1 image (`cp_X451a.bin`, decrypted offline) with `cev
   - `cpm 0x20`: internal DTCM address
   - `cpm 0x24`: control | size (starts transfer); bit 29 (`#0x1D`) polled as busy
   - Verified in the `0x11E00000` DDR code region (`0x11E036BA..0x11E0371C`).
+- **Vector unit prologue (`0x12C00256..0x12C0026A`) — byte-for-byte identical to N3/G3 (`docs/VECTOR.md`):**
+  - `SC.lbf #0x1,vux`, `SC.lbf #0x0C,stride0`, `SC.lbf #0x0,stride1`, `VB.vlbf #0xF,vsatmod`,
+    `VB.vlbf #0x0,vrndx`, `VB.vlbf #0x0,vrndv` [C, binary].
+- **Power mode & memory-region descriptors (`0x12C002EC..0x12C0038E`):**
+  - `cpm 0x250`: power mode register (same offset as N3/G3 `docs/CORE.md`) [C, binary].
+  - `cpm 0x530..0x590`: region descriptors configured during boot (`0x530 = 0x011F0000`, `0x540 = 0x022F0020`,
+    `0x550 = 0x00000040`, `0x560..0x590 = 0`) [C, binary] (vs `0x1530..0x1550` noted on N3/G3).
+  - `cpm 0x138`: cleared to `0` during init (`0x12C0026E..0x12C00276`) [C, binary].
 - **Additional `cpm` offsets observed in PTCM [C, binary]:** `0x00`, `0x10`, `0x80`, `0x214`, `0x7F0` (exact
   functions on Pigeon P1 not yet mapped **[?]**).
+
+### Boot & self-loader flow in `cp_X451a.bin` [C, binary / I]
+
+1. Vector `0x000` branches to `0x11E0371E` (DDR reset init), vector `0x008` branches to `0x2D0`.
+2. `0x2D0` sets up the DDR stack (`0x11FC4340 + 0x7FC`), calls `0x11E035D2`, `0x12C0023A` (vector/region/power
+   init), `0x16B2A`, `0x11E03652`, then switches to the DTCM stack (`0x7D000 + 0x1FFC`) and calls `0x11E03788`
+   → `0x11E0192A` → `0xCF2` (runtime scheduler/main loop [I]).
+3. If `0x11E03788` returns, `0x350` calls **`0x12C00000`** (the built-in self-loader): it walks the 32-byte
+   V2 container headers starting at **`0x12C04000`** (`dsp_X451.ini` load address), loads `mem_type == 1` blocks
+   into PTCM via Program DMA (`0x12C002A4`, `cpm 0x08/0x0C/0x10`), waits for busy bit 29 (`0x12C002CA`), and
+   branches back to `0x2D0` (`0x12C00050`).
 
 ## 3. Memory map (Pigeon P1)
 
