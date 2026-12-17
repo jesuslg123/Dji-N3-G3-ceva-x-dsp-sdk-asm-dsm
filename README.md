@@ -65,6 +65,24 @@ for addr, cells, text in cevax.disassemble(image): print(hex(addr), text)
 | [docs/VECTOR.md](docs/VECTOR.md) | the two vector units: loads, stores, arithmetic, complex multiply, latencies |
 | [docs/CORE.md](docs/CORE.md) | memories, the DMA engines, interrupts, core registers |
 | [docs/ASSEMBLER.md](docs/ASSEMBLER.md) | source syntax, layouts, the tools' options, what the encoder covers, the simulator |
+| [docs/PIGEON_V2.md](docs/PIGEON_V2.md) | **V2 fork:** DJI Goggles V2 (Pigeon P1) XC4500 memory map, verified CPM DMA registers, safety notes |
+
+## DJI Goggles V2 (Pigeon P1) fork additions
+
+This fork adapts the toolkit for the two **CEVA-XC4500** cores inside the DJI Goggles V2 Pigeon (P1) SoC
+(the third DSP, X1643, uses a different encoding and is out of scope):
+
+* **`docs/PIGEON_V2.md`**: Pigeon P1 DSP memory map, verified Program/Data DMA `cpm` registers (`0x08..0x24`),
+  and V2 hardware safety notes.
+* **`v2_dis.py`**: inspects and disassembles decrypted V2 DSP block-container images (`cp_X450*.bin`,
+  `cp_X451*.bin`, `dsp_X45*.bin`) directly without manual extraction:
+
+```sh
+python3 v2_dis.py path/to/cp_X451a.bin --list
+python3 v2_dis.py path/to/cp_X451a.bin --addr 0x0 --length 0x100
+python3 v2_dis.py path/to/cp_X451a.bin --stats
+python3 tests/test_v2_dis.py
+```
 
 ## Status and limits
 
